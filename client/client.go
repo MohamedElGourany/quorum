@@ -69,7 +69,9 @@ func (c *Client) Get(ctx context.Context, key string) (value []byte, found bool,
 // Put sets a key. If ctx ends first, the outcome is unknown. This is the same
 // for all writes.
 func (c *Client) Put(ctx context.Context, key string, value []byte) error {
-	_, err := c.write(ctx, request{method: http.MethodPut, path: keyPath(key), body: value})
+	// The caller may reuse value after we return, but if ctx ended, the HTTP
+	// client may still be sending it.
+	_, err := c.write(ctx, request{method: http.MethodPut, path: keyPath(key), body: bytes.Clone(value)})
 	return err
 }
 

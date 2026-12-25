@@ -56,13 +56,15 @@ func (p *peer) send(m raft.Message) {
 
 func (p *peer) run(ctx context.Context, queue <-chan raft.Message, timeout time.Duration) {
 	reachable := true
-	var body []byte
 	for {
+		// A new buffer every time: after a timeout, the HTTP client may still be
+		// reading the old one.
+		var body []byte
 		select {
 		case <-ctx.Done():
 			return
 		case m := <-queue:
-			body = appendPost(body[:0], m)
+			body = appendPost(nil, m)
 		}
 	collect:
 		for len(body) < maxPost {
