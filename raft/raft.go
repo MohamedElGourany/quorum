@@ -104,6 +104,14 @@ func (r *Raft) Status() Status {
 	}
 }
 
+// HardState returns what has to be on disk by the end of the current Output.
+func (r *Raft) HardState() HardState {
+	if r.cfg.Bug == fault.ForgetVote {
+		return HardState{Term: r.term}
+	}
+	return HardState{Term: r.term, Vote: r.vote}
+}
+
 // EntriesAfter returns the entries behind index, which must not be older than
 // the snapshot.
 func (r *Raft) EntriesAfter(index uint64) []Entry {
@@ -245,11 +253,8 @@ func (r *Raft) Output() Output {
 		Committed: r.log.between(r.log.handed, r.log.commit),
 		Reads:     r.done,
 	}
-	if now := (HardState{Term: r.term, Vote: r.vote}); now != r.saved {
+	if now := r.HardState(); now != r.saved {
 		r.saved = now
-		if r.cfg.Bug == fault.ForgetVote {
-			now.Vote = None
-		}
 		out.HardState = &now
 	}
 	r.log.stable = r.log.last().Index
