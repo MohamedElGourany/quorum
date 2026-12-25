@@ -142,6 +142,7 @@ The replica is a plain state machine. Messages, ticks and requests go in, and me
 - The members of a cluster are fixed. Changing them safely is a project of its own, and I left it out rather than half-done.
 - For the same reason, a node that lost its disk must not come back under its old number. It could vote twice.
 - There is no encryption and no authentication, neither for clients nor between nodes. Use it on a network you trust.
+- The store remembers 4,096 sessions. When more clients come, the one idle for longest gets an error on its next write.
 - All data has to fit in memory, and a snapshot is written and sent in one piece.
 - Every request goes through the leader. Nothing is sharded, and I have not measured or tuned throughput.
 - The simulator tests what its faults and checks cover. It does not model a disk that damages data it had already flushed, and no number of seeds is a proof.
