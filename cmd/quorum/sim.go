@@ -78,7 +78,7 @@ func runSim(args []string, out, progress io.Writer) error {
 func replay(seed uint64, bug fault.Bug, verbose bool, lines int, out io.Writer) error {
 	opts := sim.Options{Seed: seed, Bug: bug}
 	if verbose {
-		opts.Trace = func(line string) { fmt.Fprintln(out, line) }
+		opts.Trace = func(_ int64, line string) { fmt.Fprintln(out, line) }
 	}
 	r := sim.Run(opts)
 	switch {

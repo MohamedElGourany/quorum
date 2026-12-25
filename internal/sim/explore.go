@@ -85,25 +85,33 @@ func Explore(s Search) Summary {
 	return summary
 }
 
-// Report runs a failed seed again and describes what happened, ending with the
-// last lines of the trace.
+// Report runs a failed seed again and describes what happened, with the last
+// lines of the trace up to the moment the violation shows.
 func Report(r Result, bug fault.Bug, lines int) string {
 	var trace []string
-	again := Run(Options{Seed: r.Seed, Bug: bug, Trace: func(line string) { trace = append(trace, line) }})
+	later := 0
+	again := Run(Options{Seed: r.Seed, Bug: bug, Trace: func(at int64, line string) {
+		if at <= r.Violation.At {
+			trace = append(trace, line)
+		} else {
+			later++
+		}
+	}})
 	var b strings.Builder
-	fmt.Fprintf(&b, "seed %d breaks %s\n\n%s\n\n%s\n", r.Seed, r.Violation.Rule, r.Violation.Detail, r.Plan)
+	fmt.Fprintf(&b, "seed %d breaks %s\n\n%s\n\n%s\n\n", r.Seed, r.Violation.Rule, r.Violation.Detail, r.Plan)
 	if again.Violation == nil || *again.Violation != *r.Violation {
-		b.WriteString("\nThe second run went differently. The simulator is broken: a seed must decide everything.\n")
+		b.WriteString("The second run went differently. The simulator is broken: a seed must decide everything.\n")
 		return b.String()
 	}
-	if skipped := len(trace) - lines; skipped > 0 {
-		fmt.Fprintf(&b, "\n... %d lines before this\n", skipped)
-		trace = trace[skipped:]
-	} else {
-		b.WriteByte('\n')
+	if earlier := len(trace) - lines; earlier > 0 {
+		fmt.Fprintf(&b, "... %d lines before this\n", earlier)
+		trace = trace[earlier:]
 	}
 	for _, line := range trace {
 		fmt.Fprintf(&b, "%s\n", line)
+	}
+	if later > 0 {
+		fmt.Fprintf(&b, "... %d lines after this\n", later)
 	}
 	return b.String()
 }

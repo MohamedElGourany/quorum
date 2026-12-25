@@ -26,9 +26,9 @@ const checkLimit = 200_000_000
 type Options struct {
 	Seed uint64
 	Bug  fault.Bug
-	// Trace, if set, gets a line for everything of interest. It does not change
-	// the run.
-	Trace func(line string)
+	// Trace, if set, gets a line for everything of interest, with the simulated
+	// time in nanoseconds. It does not change the run.
+	Trace func(at int64, line string)
 }
 
 // Result is how a run went. Violation is nil if every promise was kept.
@@ -167,14 +167,17 @@ func (w *world) repeat(mean time.Duration, run func()) {
 
 func (w *world) tracef(format string, args ...any) {
 	if w.opts.Trace != nil {
-		w.opts.Trace(fmt.Sprintf("%10.6fs  %s", float64(w.now)/1e9, fmt.Sprintf(format, args...)))
+		w.opts.Trace(w.now, fmt.Sprintf("%10.6fs  %s", float64(w.now)/1e9, fmt.Sprintf(format, args...)))
 	}
 }
 
 func (w *world) fail(v *Violation) {
 	if v != nil && w.violation == nil {
+		if v.At == 0 {
+			v.At = w.now
+			w.tracef("this breaks %s", v.Rule)
+		}
 		w.violation = v
-		w.tracef("VIOLATION of %s: %s", v.Rule, v.Detail)
 	}
 }
 
@@ -217,7 +220,9 @@ func (w *world) finished() bool {
 func (w *world) checkHistory() {
 	switch report := lin.CheckKV(w.history, checkLimit); report.Verdict {
 	case lin.Violation:
-		w.fail(violated("linearizability", "key %s: %s", report.Key, report.Explanation))
+		v := violated("linearizability", "key %s: %s", report.Key, report.Explanation)
+		v.At = report.Stuck
+		w.fail(v)
 	case lin.Undecided:
 		w.stats.Undecided++
 	}

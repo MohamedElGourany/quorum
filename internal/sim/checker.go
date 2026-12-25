@@ -109,6 +109,8 @@ func (c *checker) step(h *host) *Violation {
 type Violation struct {
 	Rule   string
 	Detail string
+	// At is the simulated time at which it shows, in nanoseconds.
+	At int64
 }
 
 func violated(rule, format string, args ...any) *Violation {

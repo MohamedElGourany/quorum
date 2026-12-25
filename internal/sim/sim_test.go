@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -55,16 +56,16 @@ func TestFindsEveryBug(t *testing.T) {
 
 func TestSeedDecidesEverything(t *testing.T) {
 	trace := func(seed uint64, bug fault.Bug) (lines []string, r Result) {
-		r = Run(Options{Seed: seed, Bug: bug, Trace: func(line string) { lines = append(lines, line) }})
+		r = Run(Options{Seed: seed, Bug: bug, Trace: func(_ int64, line string) { lines = append(lines, line) }})
 		return lines, r
 	}
 	for seed := range uint64(20) {
 		first, a := trace(seed, fault.None)
 		second, b := trace(seed, fault.None)
-		if !slices.Equal(first, second) || a != b {
+		if !slices.Equal(first, second) || !reflect.DeepEqual(a, b) {
 			t.Fatalf("seed %d ran differently the second time", seed)
 		}
-		if silent := Run(Options{Seed: seed}); silent != a {
+		if silent := Run(Options{Seed: seed}); !reflect.DeepEqual(silent, a) {
 			t.Fatalf("seed %d runs differently without a trace", seed)
 		}
 	}
@@ -76,7 +77,7 @@ func TestReportTellsTheStory(t *testing.T) {
 		t.Fatal("nothing found")
 	}
 	report := Report(*s.First, fault.StaleLeaderRead, 30)
-	for _, want := range []string{"breaks linearizability", "none of these can come next", "get(", "VIOLATION"} {
+	for _, want := range []string{"breaks linearizability", "none of these can come next", "get(", "lines after this"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("%q is missing in:\n%s", want, report)
 		}

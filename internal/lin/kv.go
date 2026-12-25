@@ -49,6 +49,8 @@ type KVReport struct {
 	Verdict     Verdict
 	Key         string
 	Explanation string
+	// Stuck is the time of the answer that cannot be explained.
+	Stuck int64
 }
 
 // CheckKV checks each key by itself. That is enough: a history is linearizable
@@ -66,7 +68,8 @@ func CheckKV(h History, limitPerKey int) KVReport {
 		v, best := Check(ops, register{}, stepKV, limitPerKey)
 		switch v {
 		case Violation:
-			return KVReport{Verdict: v, Key: key, Explanation: explain(ops, best)}
+			text, stuck := explain(ops, best)
+			return KVReport{Verdict: v, Key: key, Explanation: text, Stuck: stuck}
 		case Undecided:
 			worst = KVReport{Verdict: v, Key: key, Explanation: fmt.Sprintf("gave up on %d operations", len(ops))}
 		}
@@ -74,8 +77,8 @@ func CheckKV(h History, limitPerKey int) KVReport {
 	return worst
 }
 
-// explain shows where the best order got stuck.
-func explain(ops History, best []int) string {
+// explain shows where the best order got stuck, and when that was.
+func explain(ops History, best []int) (text string, stuck int64) {
 	var b strings.Builder
 	state := register{}
 	const context = 6
@@ -97,18 +100,18 @@ func explain(ops History, best []int) string {
 		fmt.Fprint(&b, "now the key holds nothing, and none of these can come next:\n")
 	}
 	// Only operations that began before the first open answer are candidates.
-	first := int64(Pending)
+	stuck = Pending
 	for i, op := range ops {
 		if !placed[i] {
-			first = min(first, op.Return)
+			stuck = min(stuck, op.Return)
 		}
 	}
 	for i, op := range ops {
-		if !placed[i] && op.Call <= first && op.Return != Pending {
+		if !placed[i] && op.Call <= stuck && op.Return != Pending {
 			fmt.Fprintf(&b, "  %s\n", describe(op))
 		}
 	}
-	return strings.TrimSuffix(b.String(), "\n")
+	return strings.TrimSuffix(b.String(), "\n"), stuck
 }
 
 func describe(op Operation[KVOp]) string {
