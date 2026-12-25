@@ -146,6 +146,7 @@ The replica is a plain state machine. Messages, ticks and requests go in, and me
 - All data has to fit in memory, and a snapshot is written and sent in one piece.
 - Every request goes through the leader. Nothing is sharded, and I have not measured or tuned throughput.
 - The simulator tests what its faults and checks cover. It does not model a disk that damages data it had already flushed, and no number of seeds is a proof.
+- The server needs a Unix system, as Windows cannot flush a folder the same way. I have only run it on Linux.
 - It has never run in production.
 
 ## Development
