@@ -109,7 +109,10 @@ func TestSnapshotKeepsEverything(t *testing.T) {
 
 func TestUnreadableCommandChangesNothing(t *testing.T) {
 	r := newRun(10)
-	for _, b := range [][]byte{nil, {99}, Command{Op: OpGet}.Encode(), append(Command{Op: OpPut, Key: "k"}.Encode(), 0)} {
+	for _, b := range [][]byte{
+		nil, {99}, Command{Op: OpGet}.Encode(), Command{Op: OpPut, Session: 1}.Encode(),
+		append(Command{Op: OpPut, Key: "k"}.Encode(), 0),
+	} {
 		if got := r.Apply(1, b); got.Code != Invalid || r.Len() != 0 {
 			t.Errorf("%v returned %+v", b, got)
 		}

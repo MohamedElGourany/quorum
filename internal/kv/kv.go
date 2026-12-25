@@ -201,6 +201,9 @@ func DecodeCommand(b []byte) (Command, error) {
 	if c.Op < OpPut || c.Op > OpRegister {
 		return Command{}, fmt.Errorf("a command cannot be %v", c.Op)
 	}
+	if c.Session != 0 && c.Seq == 0 {
+		return Command{}, errors.New("sequence numbers start at 1")
+	}
 	return c, nil
 }
 
