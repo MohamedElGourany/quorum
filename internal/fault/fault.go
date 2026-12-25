@@ -1,6 +1,5 @@
 // Package fault names the mistakes that can be switched on to check that the
-// simulator notices them. Each one is a bug that is easy to write and, in most
-// cases, that somebody has shipped.
+// simulator notices them. Each one is easy to make and hard to see in a review.
 //
 // Only the simulator sets a Bug. The server has no option for it, and because
 // this package is internal, code outside the module cannot set one either.
