@@ -402,6 +402,23 @@ func TestSnapshotBringsAFollowerBack(t *testing.T) {
 	c.start(3) // and it can start from what it stored
 }
 
+// The leader compacts its log while a follower is halfway through it. The next
+// answer from that follower has to bring it a snapshot.
+func TestCompactionOvertakesAFollower(t *testing.T) {
+	c := newCluster(t, 3, func(cfg *Config) { cfg.MaxInflight = 2 })
+	c.elect(1)
+	c.blocked = func(m Message) bool { return m.From == 3 }
+	c.propose(1, "a", "b", "c", "d", "e", "f")
+	n := c.nodes[1]
+	n.Compact(n.Status().Commit, nil, 0)
+	n.Step(Message{Type: MsgAppendReply, From: 3, To: 1, Term: n.term, Match: 2})
+	c.blocked = nil
+	c.settle()
+	if got := c.disks[3].Snapshot.Index; got != n.Status().Commit {
+		t.Errorf("n3 has a snapshot at %d, want %d", got, n.Status().Commit)
+	}
+}
+
 func TestLostSnapshotIsSentAgain(t *testing.T) {
 	c := newCluster(t, 3, nil)
 	c.elect(1)

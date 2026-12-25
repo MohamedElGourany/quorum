@@ -233,9 +233,8 @@ func (n *Node) Status() Status {
 	return Status{Status: n.raft.Status(), Applied: n.applied, Keys: n.kv.Len()}
 }
 
-// EntriesAfter returns the log behind index, which must not be older than the
-// snapshot. For checks only.
-func (n *Node) EntriesAfter(index uint64) []raft.Entry { return n.raft.EntriesAfter(index) }
+// Term returns the term of a log entry, if it is still in memory. For checks only.
+func (n *Node) Term(index uint64) (uint64, bool) { return n.raft.Term(index) }
 
 // State returns the encoded state machine. For checks only.
 func (n *Node) State() []byte { return n.kv.Snapshot() }

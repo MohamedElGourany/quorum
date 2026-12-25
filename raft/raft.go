@@ -118,6 +118,9 @@ func (r *Raft) EntriesAfter(index uint64) []Entry {
 	return r.log.between(index, r.log.last().Index)
 }
 
+// Term returns the term of the entry at index, if it is still in memory.
+func (r *Raft) Term(index uint64) (uint64, bool) { return r.log.term(index) }
+
 // Tick tells the node that one unit of time has passed.
 func (r *Raft) Tick() {
 	r.elapsed++
@@ -484,10 +487,17 @@ func (r *Raft) sendAppend(p *peer) {
 	r.send(m)
 }
 
-// nextEntries picks what fits in one message and in the follower's window.
+// sendable returns the last entry that the follower may be sent now. If that is
+// before p.next, there is nothing to send.
+func (r *Raft) sendable(p *peer) uint64 {
+	return min(r.log.last().Index, p.match+uint64(r.cfg.MaxInflight))
+}
+
+// nextEntries picks what fits in one message. The log must still have the entry
+// before p.next.
 func (r *Raft) nextEntries(p *peer) []Entry {
-	last := min(r.log.last().Index, p.next-1+uint64(r.cfg.MaxEntries), p.match+uint64(r.cfg.MaxInflight))
-	if p.snapshot != 0 || last < p.next {
+	last := min(r.sendable(p), p.next-1+uint64(r.cfg.MaxEntries))
+	if last < p.next {
 		return nil
 	}
 	entries := r.log.between(p.next-1, last)
@@ -593,7 +603,7 @@ func (r *Raft) handleAppendReply(p *peer, m Message) {
 		r.advanceCommit()
 		r.finishTransfer(p)
 	}
-	if len(r.nextEntries(p)) > 0 {
+	if p.snapshot == 0 && p.next <= r.sendable(p) {
 		r.sendAppend(p)
 	}
 }
