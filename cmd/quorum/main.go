@@ -12,6 +12,11 @@ import (
 
 const usage = `usage: quorum <command> [flags] [arguments]
 
+  serve      run one replica
+  get, put, del, cas
+             read and write keys
+  status     show what each replica thinks
+  transfer   hand leadership to another replica
   sim        simulate clusters under faults and check that they keep their promises
 
 quorum <command> -h lists the flags of a command.
@@ -36,6 +41,10 @@ func run(args []string) error {
 	}
 	name, args := args[0], args[1:]
 	switch name {
+	case "serve":
+		return runServe(args)
+	case "get", "put", "del", "cas", "status", "transfer":
+		return runKV(name, args, os.Stdout)
 	case "sim":
 		return runSim(args, os.Stdout, terminal(os.Stderr))
 	case "help", "-h", "--help":
@@ -45,11 +54,8 @@ func run(args []string) error {
 	return fmt.Errorf("there is no command %q, see quorum help", name)
 }
 
-// parse reads the flags and insists on the right number of arguments.
-func parse(flags *flag.FlagSet, args []string, want int) error {
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
+// checkArgs insists on the right number of arguments behind the flags.
+func checkArgs(flags *flag.FlagSet, want int) error {
 	if flags.NArg() != want {
 		flags.Usage()
 		return fmt.Errorf("expected %d arguments, got %d", want, flags.NArg())

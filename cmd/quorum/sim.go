@@ -31,7 +31,10 @@ func runSim(args []string, out, progress io.Writer) error {
 			fmt.Fprintf(flags.Output(), "  %-26s %s\n", b, b.What())
 		}
 	}
-	if err := parse(flags, args, 0); err != nil {
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if err := checkArgs(flags, 0); err != nil {
 		return err
 	}
 	if *bugName == "all" {
