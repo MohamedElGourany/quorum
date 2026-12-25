@@ -62,6 +62,20 @@ func TestKeysAreIndependent(t *testing.T) {
 	}
 }
 
+func TestManyUnansweredWrites(t *testing.T) {
+	h := History{put("a", 0, 1)}
+	for i := range int64(40) {
+		h = append(h, put(string(rune('A'+i)), 2+i, Pending), get("a", 2+i, 3+i))
+	}
+	if got := CheckKV(h, 50_000); got.Verdict != Linearizable {
+		t.Errorf("got %v", got.Verdict)
+	}
+	h = append(h, get("gone", 100, 101))
+	if got := CheckKV(h, 50_000); got.Verdict != Violation {
+		t.Errorf("got %v", got.Verdict)
+	}
+}
+
 func TestLimit(t *testing.T) {
 	var h History
 	for range 12 {
@@ -113,12 +127,12 @@ func TestAgreesWithTryingEveryOrder(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	values := []string{"a", "b"}
 	count := map[Verdict]int{}
-	for range 30_000 {
+	for range 60_000 {
 		var h History
 		for range 1 + rng.IntN(6) {
 			call := int64(rng.IntN(10))
 			ret := call + 1 + int64(rng.IntN(5))
-			if rng.IntN(6) == 0 {
+			if rng.IntN(3) == 0 {
 				ret = Pending
 			}
 			r := kv.Result{Code: kv.Code(rng.IntN(2))}

@@ -6,6 +6,10 @@
 // (2017) added: try to put the operations in an order that explains every
 // answer, and never explore the same set of finished operations with the same
 // state twice.
+//
+// Unanswered operations make the search explode, because each may have happened
+// at any later time or never. Most of that is pointless: an unanswered operation
+// only matters if the one right after it can tell. See useless.
 package lin
 
 import (
@@ -49,7 +53,7 @@ type event struct {
 // operation it must accept, as there is no answer to compare.
 //
 // limit bounds the work, in calls of step. On a violation, best holds the
-// longest explanation found, as positions in ops.
+// order that explains the most answers, as positions in ops.
 func Check[S comparable, T any](ops []Operation[T], initial S, step func(S, T, bool) (S, bool), limit int) (v Verdict, best []int) {
 	type visited struct {
 		done  string
@@ -64,6 +68,25 @@ func Check[S comparable, T any](ops []Operation[T], initial S, step func(S, T, b
 		state S
 	}
 	var stack []move
+	// useless reports whether running op now, with the given outcome, leads
+	// nowhere new. That is so if it is unanswered and changes nothing. It is also
+	// so if the operation just before it is unanswered and op would have gone the
+	// same way without it: then the order without that one explains as much, and
+	// the search gets to it by itself.
+	useless := func(op int, outcome S) bool {
+		if ops[op].Return == Pending && outcome == state {
+			return true
+		}
+		if len(stack) == 0 {
+			return false
+		}
+		last := stack[len(stack)-1]
+		if ops[last.call.op].Return != Pending {
+			return false
+		}
+		without, ok := step(last.state, ops[op].Data, ops[op].Return == Pending)
+		return ok && without == outcome
+	}
 	open := 0 // operations with an answer that are not explained yet
 	for _, op := range ops {
 		if op.Return != Pending {
@@ -71,6 +94,7 @@ func Check[S comparable, T any](ops []Operation[T], initial S, step func(S, T, b
 		}
 	}
 
+	answered, most := open, 0
 	e := head.next
 	for open > 0 {
 		if e.ret != nil {
@@ -78,7 +102,7 @@ func Check[S comparable, T any](ops []Operation[T], initial S, step func(S, T, b
 				return Undecided, nil
 			}
 			pending := ops[e.op].Return == Pending
-			if next, ok := step(state, ops[e.op].Data, pending); ok {
+			if next, ok := step(state, ops[e.op].Data, pending); ok && !useless(e.op, next) {
 				done.flip(e.op)
 				if key := (visited{string(done), next}); !seen[key] {
 					seen[key] = true
@@ -98,8 +122,8 @@ func Check[S comparable, T any](ops []Operation[T], initial S, step func(S, T, b
 		}
 		// This operation was answered before anything still in the list began, so
 		// it would have to come next. It does not fit: go back one step.
-		if len(stack) > len(best) {
-			best = best[:0]
+		if explained := answered - open; explained > most || best == nil {
+			most, best = explained, best[:0]
 			for _, m := range stack {
 				best = append(best, m.call.op)
 			}

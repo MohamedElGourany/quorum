@@ -74,12 +74,12 @@ func CheckKV(h History, limitPerKey int) KVReport {
 	return worst
 }
 
-// explain shows where the longest explanation got stuck.
+// explain shows where the best order got stuck.
 func explain(ops History, best []int) string {
 	var b strings.Builder
 	state := register{}
 	const context = 6
-	fmt.Fprintf(&b, "an order that explains %d of %d operations:\n", len(best), len(ops))
+	fmt.Fprintf(&b, "the best order gets through %d of %d operations and then has no way on:\n", len(best), len(ops))
 	if skipped := len(best) - context; skipped > 0 {
 		fmt.Fprintf(&b, "  ... %d earlier\n", skipped)
 	}
